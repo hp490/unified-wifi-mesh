@@ -9,6 +9,7 @@ Participants: User, Mobile App, Enrollee, MAP Agent A1, MAP Agent A2, MAP Contro
 ## Sequence diagram
 
 ```mermaid
+%%{init: {'theme':'base','themeVariables':{'primaryColor':'#dbeafe','primaryBorderColor':'#1d4ed8','primaryTextColor':'#111827','actorBkg':'#fde68a','actorBorder':'#b45309','actorTextColor':'#111827','noteBkgColor':'#fef9c3','noteBorderColor':'#ca8a04','signalColor':'#1e3a8a','signalTextColor':'#111827','sequenceNumberColor':'#ffffff','activationBkgColor':'#bfdbfe'}}}%%
 sequenceDiagram
     autonumber
     actor U as User
@@ -18,6 +19,7 @@ sequenceDiagram
     participant A2 as MAP Agent A2
     participant C as MAP Controller / DPP Configurator
 
+    rect rgb(219,234,254)
     Note over C,A2: Step 0 (optional): Controller may pre-enable CCE
     C->>A1: DPP CCE Indication [enable CCE]
     C->>A2: DPP CCE Indication [enable CCE]
@@ -25,18 +27,37 @@ sequenceDiagram
     U->>E: 1. Power on, enter DPP onboarding mode
     U->>M: 2. Launch onboarding app
     M->>M: 3. Scan bootstrap info {PubKey, mac, channelList X,Y, DPP V2}
+    rect rgb(134,239,172)
+    Note over M: Step 3 implementation note: DPP URI currently generated with C:81/12 and M: set to the mesh_backhaul_2g interface MAC.<br/>Required: use the mesh_sta_5g interface MAC for M: and C:115/44,124/149.
+    end
     U->>M: 4. Send scanned info
     M->>C: 5. DPP URI (DPP Version 2)
+    rect rgb(134,239,172)
+    Note over C: Step 5 implementation note: A data element is used to bootstrap the enrollee DPP URI in the configurator.
+    end
     Note over C: 6. If CCE not yet advertised, instruct agents to start
     C->>A1: 7. DPP CCE Indication [enable CCE]
     C->>A2: 7. DPP CCE Indication [enable CCE]
+    rect rgb(134,239,172)
+    Note over A1,A2: Step 7 implementation note:<br/>CCE is currently enabled<br/>on backhaul VAPs.<br/>Required by the specification:<br/>enable CCE on fronthaul VAPs instead.
+    end
     A1-->>E: 8. Beacon with CCE
     A2-->>E: 9. Beacon with CCE
+    rect rgb(248,113,113)
+    Note over E,A2: Steps 8-9 investigation note:<br/>Beacons with CCE are enabled on channel 36.<br/>DPP needs to use channel 44.<br/>This channel mismatch is a suspected issue,<br/>not a confirmed root cause.
+    end
+    end
 
-    rect rgb(240,240,240)
+    rect rgb(255,237,213)
     Note over E,C: Enrollee chirping procedure
     Note over E: 10. No DPP msg received, rescan, rebuild channelList (A1/A2 channels)
+    rect rgb(134,239,172)
+    Note over E: Step 10 implementation note:<br/>Channel list generation fails<br/>when mesh_backhaul_2g is used.<br/>The channel list is generated<br/>when mesh_sta_5g is used.
+    end
     E-->>A1: 11. Chirp on A1 channel, H(chirp+PubKey)
+    rect rgb(248,113,113)
+    Note over E: Step 11 implementation note: Chirp currently sent on VAP index 12 (mesh_backhaul_2g), 2437 MHz (channel 6).<br/>Required: use mesh_sta_5g on channel 44 (5220 MHz).
+    end
     Note over A2: 12. Idle
     Note over A1: 13. Listens for chirp on its channel
     A1->>C: 14. Proxied Encap DPP [Presence Announcement]
@@ -52,18 +73,24 @@ sequenceDiagram
     Note over E,A2: 23. Enrollee stops chirping, A2 is chosen agent
     end
 
+    rect rgb(220,252,231)
     Note over E,A2: From here on, all frames on A2's operating channel
     E->>A2: 24. DPP AuthResponse (public action frame)
     A2->>C: 25. Proxied Encap DPP [AuthResponse]
     C->>A2: 26. Proxied Encap DPP [AuthConfirm]
     A2->>E: 27. DPP AuthConfirm
     Note over E,C: DPP Authentication Complete
+    end
+    rect rgb(243,232,255)
     E->>A2: 28. DPP Configuration messages
     A2->>C: 28. Proxied Encap DPP (config exchange)
     Note over E,C: DPP Configuration Complete
+    end
+    rect rgb(254,226,226)
     C->>A1: 29. Chirp Notification (stop CCE / abort onboarding)
     C->>A2: 29. Chirp Notification
     Note over E,C: DPP Onboarding Attempt Complete
+    end
 ```
 
 ## Step table
@@ -73,14 +100,14 @@ sequenceDiagram
 | 0 | Controller → Agents | DPP CCE Indication [enable CCE] (optional, a priori) | unicast | |
 | 1 | User → Enrollee | Power on, DPP onboarding mode; may scan for CCE channels and chirp | – | |
 | 2 | User → Mobile App | Launch onboarding app | – | |
-| 3 | Mobile App | Read bootstrap info {PubKey, mac, channelList X,Y, DPP V2} | – | |
+| 3 | Mobile App | Read bootstrap info {PubKey, mac, channelList X,Y, DPP V2} | – | DPP URI currently generated with `C:81/12` and `M:` set to the `mesh_backhaul_2g` interface MAC. Required: use the `mesh_sta_5g` interface MAC for `M:` and `C:115/44,124/149`. |
 | 4 | User → Mobile App | Send scanned info | – | |
-| 5 | Mobile App → Controller | DPP URI, indicates DPP V2 | – | |
+| 5 | Mobile App → Controller | DPP URI, indicates DPP V2 | – | A data element is used to bootstrap the enrollee DPP URI in the configurator. |
 | 6 | Controller | If CCE not advertised, instruct agents once URI received | – | |
-| 7 | Controller → Agents | DPP CCE Indication [enable CCE] | unicast | |
-| 8–9 | A1, A2 → Enrollee | Beacons with CCE | broadcast | |
-| 10 | Enrollee | No DPP msg; rescan, new channelList incl. A1/A2 channels (may initially find no CCE channels, re-scan, chirp again) | – | |
-| 11 | Enrollee → A1 | Chirp on A1 channel, H(chirp+PubKey) | broadcast | |
+| 7 | Controller → Agents | DPP CCE Indication [enable CCE] | unicast | CCE is currently enabled on backhaul VAPs. Required by the specification: enable CCE on fronthaul VAPs instead. |
+| 8–9 | A1, A2 → Enrollee | Beacons with CCE | broadcast | Beacons with CCE are enabled on channel 36, but DPP needs to use channel 44. This channel mismatch is a suspected issue, not a confirmed root cause. |
+| 10 | Enrollee | No DPP msg; rescan, new channelList incl. A1/A2 channels (may initially find no CCE channels, re-scan, chirp again) | – | Channel list generation fails when `mesh_backhaul_25` is used. The channel list is generated when `mesh_sta_5g` is used. |
+| 11 | Enrollee → A1 | Chirp on A1 channel, H(chirp+PubKey) | broadcast | Currently sent on VAP index 12 (`mesh_backhaul_2g`), 2437 MHz (channel 6). Required: use `mesh_sta_5g` on channel 44 (5220 MHz). |
 | 12 | A2 | Idle | – | |
 | 13 | A1 | Listens for chirp on operating channel | – | |
 | 14 | A1 → Controller | Proxied Encap DPP [Presence Announcement] | unicast | |
@@ -111,5 +138,8 @@ sequenceDiagram
 
 ## Notes
 
--
-
+- DPP URI currently generated with `C:81/12` and `M:` set to the `mesh_backhaul_2g` interface MAC. Required: use the `mesh_sta_5g` interface MAC for `M:` and `C:115/44,124/149`.
+- CCE is currently enabled on backhaul VAPs. Required by the specification: enable CCE on fronthaul VAPs instead.
+- Beacons with CCE are enabled on channel 36, but DPP needs to use channel 44. This channel mismatch is a suspected issue, not a confirmed root cause.
+- Channel list generation fails when `mesh_backhaul_2g` is used. The channel list is generated when `mesh_sta_5g` is used.
+- Chirp currently sent on VAP index 12 (`mesh_backhaul_2g`), 2437 MHz (channel 6). Required: use `mesh_sta_5g` on channel 44 (5220 MHz).
