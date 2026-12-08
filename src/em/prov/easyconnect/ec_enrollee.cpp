@@ -2077,6 +2077,12 @@ bool ec_enrollee_t::handle_bss_info_event(const std::vector<wifi_bss_info_t> &bs
             did_handle_bss_info = true;
         }
 
+        //1) Fronthaul ap mac addr should be present in the bss info list.
+        //2) It should have the Configurator Connectivity IE present.
+        //3) It should be added to the appropriate announcement frequency list if it meets the above criteria.
+        //4) After we add it then the broadcast should go out on the appropriate frequency list.
+        //5) Ap should process this broadcast presence announcement and send the proxied packet to controller.
+
     }
 
     if (!did_handle_bss_info) {
